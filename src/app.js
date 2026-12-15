@@ -41,7 +41,7 @@ import { requireAdmin } from './admin/admin.middleware.js';
 import { SERVICES, SEGMENTS } from '../data/services.js';
 
 //IP visiter counter
-import trackVisitor from './middleware/visitorTracker.js';
+import trackVisitor, { getLiveVisitorCount } from './middleware/visitorTracker.js';
 import NodeCache from 'node-cache'; // 🚀 NEW: Import caching
 
 import compression from 'compression';
@@ -313,20 +313,26 @@ app.use('/admin', adminAuth); // /admin/login, /admin/logout
 app.use('/admin', adminRoutes); // /admin, /admin/bookings, /admin/gallery
 
 // =======================================================
-//  IP COUNTER (Converted to Async Turso)
+//  IP COUNTER (Cached in RAM for 5 mins to save Turso quota)
 // =======================================================
-
 app.use(async (req, res, next) => {
-  try {
-    const result = await db.execute(`
-      SELECT COUNT(DISTINCT ip) as total
-      FROM visitors
-    `);
-    res.locals.totalVisitors = result.rows[0]?.total || 0;
-  } catch (err) {
-    console.error('Visitor counter error:', err.message);
-    res.locals.totalVisitors = 0;
+  if (req.path.startsWith('/api') || req.path.startsWith('/admin')) {
+    return next();
   }
+
+  let cachedTotal = dbCache.get('totalVisitors');
+  if (cachedTotal === undefined) {
+    try {
+      const result = await db.execute(`SELECT COUNT(DISTINCT ip) as total FROM visitors`);
+      cachedTotal = result.rows[0]?.total || 0;
+      dbCache.set('totalVisitors', cachedTotal, 300); // Cache for 5 minutes
+    } catch (err) {
+      console.error('Visitor counter error:', err.message);
+      cachedTotal = dbCache.get('lastKnownTotalVisitors') || 0;
+    }
+  }
+  if (cachedTotal > 0) dbCache.set('lastKnownTotalVisitors', cachedTotal, 86400);
+  res.locals.totalVisitors = cachedTotal;
   next();
 });
 
@@ -369,33 +375,28 @@ app.get('/blog/:slug', (req, res) => {
   });
 });
 
-// API Routes
-app.get("/api/live-visitors", async (req, res) => {
-  try {
-    const result = await db.execute(`
-      SELECT COUNT(DISTINCT ip) as total
-      FROM visitors
-      WHERE last_seen >= datetime('now','+5 hours','+30 minutes','-5 minutes')
-    `);
-    res.json({ total: result.rows[0]?.total || 0 });
-  } catch (err) {
-    console.error("Live visitor error:", err);
-    res.json({ total: 0 });
-  }
+// API Routes (0 Turso reads for live-visitors; 10-min cache for state-visitors)
+app.get("/api/live-visitors", (req, res) => {
+  res.json({ total: getLiveVisitorCount() });
 });
 
 app.get('/api/state-visitors', async (req, res) => {
   try {
-    const result = await db.execute(`
-      SELECT state, COUNT(*) as total
-      FROM visitors
-      WHERE state IS NOT NULL
-      AND state != 'Unknown'
-      GROUP BY state
-      ORDER BY total DESC
-      LIMIT 6
-    `);
-    res.json(result.rows);
+    let cachedStates = dbCache.get('stateVisitors');
+    if (!cachedStates) {
+      const result = await db.execute(`
+        SELECT state, COUNT(*) as total
+        FROM visitors
+        WHERE state IS NOT NULL
+        AND state != 'Unknown'
+        GROUP BY state
+        ORDER BY total DESC
+        LIMIT 6
+      `);
+      cachedStates = result.rows;
+      dbCache.set('stateVisitors', cachedStates, 600); // Cache for 10 minutes
+    }
+    res.json(cachedStates);
   } catch (err) {
     console.error(err);
     res.json([]);
@@ -443,10 +444,17 @@ app.get('/', async (req, res) => {
       dbCache.set("homepageData", homepageData);
     }
 
-    // 4. Always fetch today's visitors live (do not cache this specific metric)
-    const today = new Date().toISOString().split('T')[0];
-    const todayVisRes = await db.execute({ sql: `SELECT COUNT(DISTINCT ip) as total FROM visitors WHERE visit_date = ?`, args: [today] });
-    const todayVisitors = todayVisRes.rows[0].total;
+    // 4. Fetch today's visitors in IST (cached for 2 minutes to prevent quota spikes)
+let todayVisitors = dbCache.get("todayVisitors");
+if (todayVisitors === undefined) {
+  const todayIST = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).split(' ')[0];
+  const todayVisRes = await db.execute({
+    sql: `SELECT COUNT(DISTINCT ip) as total FROM visitors WHERE visit_date = ?`,
+    args: [todayIST]
+  });
+  todayVisitors = todayVisRes.rows[0]?.total || 0;
+  dbCache.set("todayVisitors", todayVisitors, 120); // Cache for 2 minutes
+}
 
     // 5. Render the page
     res.render('index', {
@@ -510,6 +518,43 @@ app.get('/tours/:destination', (req, res) => {
     });
   } else {
     res.status(404).render('pages/404', { title: 'Not Found' });
+  }
+});
+
+app.get('/tours/:destination/packages', async (req, res) => {
+  const requestedDest = req.params.destination.toLowerCase();
+  const actualKey = Object.keys(tourData).find(key => key.toLowerCase() === requestedDest);
+  const tour = tourData[actualKey];
+
+  if (!tour) return res.status(404).render('pages/404', { title: 'Not Found' });
+
+  try {
+    // Fetch all active rates for this specific destination
+    const ratesRes = await db.execute({
+      sql: `SELECT package_type, vehicle_slug, total_price 
+            FROM package_rates 
+            WHERE tour_slug = ? AND is_active = 1`,
+      args: [requestedDest]
+    });
+
+    // Convert the flat database rows into an easy-to-use nested object
+    // Example output: pricingData['1-Day']['sedan'] = 5499
+    const pricingData = {};
+    ratesRes.rows.forEach(row => {
+      if (!pricingData[row.package_type]) pricingData[row.package_type] = {};
+      pricingData[row.package_type][row.vehicle_slug] = row.total_price;
+    });
+
+    res.render('tour-packages', {
+      title: `${tour.name} Tour Packages & Rates | Radha Travels`,
+      currentPath: req.path,
+      tour: tour,
+      pricing: pricingData // Pass the dynamic pricing to EJS
+    });
+
+  } catch (err) {
+    console.error('Pricing Fetch Error:', err);
+    res.status(500).send('Server Error');
   }
 });
 

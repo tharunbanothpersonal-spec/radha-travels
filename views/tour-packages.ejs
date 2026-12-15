@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%- include('./partials/head', { title: tour.name + ' Tour Packages & Rates | Radha Travels' }) %>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --brand-emerald: #059669;
+      --text-main: #0f172a;
+      --bg-page: #f8fafc;
+    }
+    body { background-color: var(--bg-page); font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; }
+    
+    /* Compact Hero */
+    .pkg-hero {
+      height: 45vh; min-height: 350px; background: #0f172a; position: relative;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+    }
+    .pkg-hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.4; }
+    .pkg-hero-content { position: relative; z-index: 2; color: white; padding: 0 20px; }
+    .pkg-hero-content h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; margin: 0 0 10px; }
+    .pkg-hero-content p { color: #cbd5e1; font-size: 16px; max-width: 600px; margin: 0 auto; }
+
+    .pkg-container { max-width: 1200px; margin: -40px auto 80px; padding: 0 20px; position: relative; z-index: 10; }
+
+    /* Package Block */
+    .pkg-block { background: white; border-radius: 24px; padding: 40px; box-shadow: 0 10px 40px -10px rgba(0,0,0,0.08); margin-bottom: 40px; border: 1px solid #e2e8f0; }
+    .pkg-header { text-align: center; margin-bottom: 40px; padding-bottom: 30px; border-bottom: 1px solid #e2e8f0; }
+    .pkg-badge { background: #ecfdf5; color: var(--brand-emerald); padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+    .pkg-header h2 { font-size: 32px; font-weight: 800; color: var(--text-main); margin: 16px 0 8px; }
+    .pkg-header p { color: #64748b; margin: 0; font-size: 16px; }
+
+    /* Layout: Timeline (Left) + Pricing (Right) */
+    .pkg-grid { display: grid; grid-template-columns: 1fr; gap: 40px; }
+    @media(min-width: 992px) { .pkg-grid { grid-template-columns: 1.2fr 0.8fr; } }
+
+    /* Day-wise Timeline */
+    .timeline-title { font-size: 18px; font-weight: 800; margin: 0 0 20px; display: flex; align-items: center; gap: 8px; }
+    .timeline { position: relative; padding-left: 24px; }
+    .timeline::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 0; width: 2px; background: #e2e8f0; }
+    .timeline-step { position: relative; margin-bottom: 24px; }
+    .timeline-step::before { content: ''; position: absolute; left: -24px; top: 6px; width: 14px; height: 14px; background: white; border: 3px solid var(--brand-emerald); border-radius: 50%; }
+    .step-day { font-size: 11px; font-weight: 800; color: var(--brand-emerald); text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 4px; }
+    .step-title { font-size: 15px; font-weight: 700; color: var(--text-main); margin: 0 0 6px; }
+    .step-desc { font-size: 14px; color: #475569; margin: 0; line-height: 1.6; }
+
+    /* Segment Pricing Cards */
+    .pricing-title { font-size: 18px; font-weight: 800; margin: 0 0 20px; }
+    .car-card { display: flex; align-items: center; gap: 20px; padding: 20px; border-radius: 16px; border: 1px solid #e2e8f0; margin-bottom: 16px; transition: 0.3s; background: #f8fafc; text-decoration: none;}
+    .car-card:hover { border-color: var(--brand-emerald); transform: translateY(-4px); box-shadow: 0 10px 20px -5px rgba(5,150,105,0.1); background: white; }
+    .car-icon { font-size: 34px; flex-shrink: 0; background: #ecfdf5; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    .car-details { flex-grow: 1; }
+    .car-name { font-size: 15px; font-weight: 800; color: var(--text-main); margin: 0 0 4px; display: block; }
+    .car-seats { font-size: 12px; color: #64748b; font-weight: 600; }
+    .car-price-action { text-align: right; }
+    .car-price { display: block; font-size: 20px; font-weight: 800; color: var(--brand-emerald); margin-bottom: 8px; }
+    .btn-book { background: var(--text-main); color: white; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; display: inline-block; transition: 0.2s; }
+    .car-card:hover .btn-book { background: var(--brand-emerald); }
+
+    @media(max-width: 768px) {
+      .pkg-block { padding: 24px; border-radius: 16px; }
+      .car-card { flex-direction: column; text-align: center; gap: 12px; }
+      .car-price-action { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<%- include('./partials/header') %>
+
+<header class="pkg-hero">
+  <img src="<%= tour.heroImage || 'https://images.unsplash.com/photo-1600080838615-3850550fc1cb?q=80' %>" class="pkg-hero-bg">
+  <div class="pkg-hero-content">
+    <h1>Hyderabad to <%= tour.name %></h1>
+    <p>Select your ideal itinerary and vehicle segment for a seamless spiritual journey.</p>
+  </div>
+</header>
+
+<main class="pkg-container">
+
+  <!-- ================= 1-DAY EXPRESS PACKAGE ================= -->
+  <article class="pkg-block">
+    <header class="pkg-header">
+      <span class="pkg-badge">Same-Day Return</span>
+      <h2>1-Day Express Darshan</h2>
+      <p>Perfect for quick visits. Complete your Darshan and essential sightseeing within a 14-16 hour window.</p>
+    </header>
+
+    <div class="pkg-grid">
+      <!-- Left: Itinerary -->
+      <div>
+        <h3 class="timeline-title">📍 Detailed Itinerary</h3>
+        <div class="timeline">
+          <div class="timeline-step">
+            <span class="step-day">05:00 AM</span>
+            <h4 class="step-title">Doorstep Pickup</h4>
+            <p class="step-desc">Your sanitized vehicle and chauffeur arrive at your Hyderabad residence to beat the morning city traffic.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">09:30 AM</span>
+            <h4 class="step-title">Scenic Forest Drive</h4>
+            <p class="step-desc">Cross the Amrabad Tiger Reserve and enjoy a quick scenic stop at the majestic Srisailam Dam.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">10:30 AM</span>
+            <h4 class="step-title">The Main Darshan</h4>
+            <p class="step-desc">Arrive at the destination. Proceed for Darshan at the Sri Mallikarjuna Swamy Temple and Bhramaramba Devi Temple.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">02:00 PM</span>
+            <h4 class="step-title">Holy Dip & Ropeway</h4>
+            <p class="step-desc">Take the thrilling ropeway ride down to Pathala Ganga for a holy dip in the Krishna River.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">04:00 PM</span>
+            <h4 class="step-title">Essential Sightseeing</h4>
+            <p class="step-desc">Visit the beautiful Paladhara Panchadhara and the Sakshi Ganapathi Temple before departing.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">10:00 PM</span>
+            <h4 class="step-title">Return to Hyderabad</h4>
+            <p class="step-desc">Relax on the drive back with a safe, direct drop-off at your home.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Pricing Segments -->
+      <div>
+        <h3 class="pricing-title">🚙 Select Vehicle & Check Rates</h3>
+        
+        <a href="/contact?pkg=1-Day&car=Sedan&tour=<%= tour.name %>" class="car-card">
+          <div class="car-icon">🚘</div>
+          <div class="car-details">
+            <span class="car-name">Premium Sedan</span>
+            <span class="car-seats">Dzire / Etios • 4 Passengers</span>
+          </div>
+          <div class="car-price-action">
+            <span class="car-price">
+              <%= pricing && pricing['1-Day'] && pricing['1-Day']['sedan'] ? '₹' + pricing['1-Day']['sedan'].toLocaleString('en-IN') : 'Call for Price' %>
+            </span>
+            <span class="btn-book">Book Now</span>
+          </div>
+        </a>
+
+        <a href="/contact?pkg=1-Day&car=SUV&tour=<%= tour.name %>" class="car-card">
+          <div class="car-icon">🚙</div>
+          <div class="car-details">
+            <span class="car-name">Luxury SUV</span>
+            <span class="car-seats">Innova Crysta • 6-7 Passengers</span>
+          </div>
+          <div class="car-price-action">
+            <span class="car-price">
+              <%= pricing && pricing['1-Day'] && pricing['1-Day']['suv'] ? '₹' + pricing['1-Day']['suv'].toLocaleString('en-IN') : 'Call for Price' %>
+            </span>
+            <span class="btn-book">Book Now</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </article>
+
+  <!-- ================= 2-DAY LEISURE PACKAGE ================= -->
+  <article class="pkg-block">
+    <header class="pkg-header">
+      <span class="pkg-badge">Relaxed Pace</span>
+      <h2>2-Day Leisure & Pilgrimage</h2>
+      <p>Recommended for families, seniors, and nature lovers who want to explore the caves and viewpoints without rushing.</p>
+    </header>
+
+    <div class="pkg-grid">
+      <!-- Left: Itinerary -->
+      <div>
+        <h3 class="timeline-title">📍 Detailed Itinerary</h3>
+        <div class="timeline">
+          <div class="timeline-step">
+            <span class="step-day">Day 1 • Morning</span>
+            <h4 class="step-title">The Journey & Arrival</h4>
+            <p class="step-desc">A relaxed 8:00 AM start from Hyderabad. Enjoy the lush Nallamala forest drive and check into your hotel upon arrival.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">Day 1 • Evening</span>
+            <h4 class="step-title">Darshan & Evening Aarti</h4>
+            <p class="step-desc">Visit the Mallikarjuna and Bhramaramba temples. Experience the serene, crowd-free evening Aarti as the temple lights up.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">Day 2 • Morning</span>
+            <h4 class="step-title">Caves & Boating</h4>
+            <p class="step-desc">Take a scenic boat ride on the Krishna River to explore the ancient and mysterious Akkamahadevi Caves.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">Day 2 • Afternoon</span>
+            <h4 class="step-title">Peaks & Valleys</h4>
+            <p class="step-desc">Drive up to Shikharam (the highest peak in Srisailam) to view the temple from above, followed by a stop at the stunning Octopus Viewpoint.</p>
+          </div>
+          <div class="timeline-step">
+            <span class="step-day">Day 2 • Evening</span>
+            <h4 class="step-title">Return Journey</h4>
+            <p class="step-desc">Depart Srisailam by 3:00 PM to ensure you cross the forest check-posts before dark, reaching Hyderabad safely by 8:00 PM.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Pricing Segments -->
+      <div>
+        <h3 class="pricing-title">🚙 Select Vehicle & Check Rates</h3>
+        
+        <a href="/contact?pkg=2-Day&car=Sedan&tour=<%= tour.name %>" class="car-card">
+          <div class="car-icon">🚘</div>
+          <div class="car-details">
+            <span class="car-name">Premium Sedan</span>
+            <span class="car-seats">Dzire / Etios • 4 Passengers</span>
+          </div>
+          <div class="car-price-action">
+            <span class="car-price">
+              <%= pricing && pricing['2-Day'] && pricing['2-Day']['sedan'] ? '₹' + pricing['2-Day']['sedan'].toLocaleString('en-IN') : 'Call for Price' %>
+            </span>
+            <span class="btn-book">Book Now</span>
+          </div>
+        </a>
+
+        <a href="/contact?pkg=2-Day&car=SUV&tour=<%= tour.name %>" class="car-card">
+          <div class="car-icon">🚙</div>
+          <div class="car-details">
+            <span class="car-name">Luxury SUV</span>
+            <span class="car-seats">Innova Crysta • 6-7 Passengers</span>
+          </div>
+          <div class="car-price-action">
+            <span class="car-price">
+              <%= pricing && pricing['2-Day'] && pricing['2-Day']['suv'] ? '₹' + pricing['2-Day']['suv'].toLocaleString('en-IN') : 'Call for Price' %>
+            </span>
+            <span class="btn-book">Book Now</span>
+          </div>
+        </a>
+        
+        <a href="/contact?pkg=2-Day&car=Minibus&tour=<%= tour.name %>" class="car-card">
+          <div class="car-icon">🚐</div>
+          <div class="car-details">
+            <span class="car-name">Tempo Traveller</span>
+            <span class="car-seats">Push-back Seats • 12+ Passengers</span>
+          </div>
+          <div class="car-price-action">
+            <span class="car-price">
+              <%= pricing && pricing['2-Day'] && pricing['2-Day']['tempo'] ? '₹' + pricing['2-Day']['tempo'].toLocaleString('en-IN') : 'Call for Price' %>
+            </span>
+            <span class="btn-book">Book Now</span>
+          </div>
+        </a>
+
+      </div>
+    </div>
+  </article>
+
+</main>
+
+<%- include('./partials/footer') %>
+</body>
+</html>
